@@ -15,4 +15,5 @@ internal enum WebPaymentInterfaceMethod: String {
     case handleApplicationRedirect = "handleApplicationRedirect"
     case handleInternalRedirect = "handleInternalRedirect"
     case setActiveWallet = "setActiveWallet"
+    case getActiveWallet = "getActiveWallet"
 }
