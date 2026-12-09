@@ -11,9 +11,22 @@ import SwiftUI
 internal class BuildConfiguration {
     static internal let shared = BuildConfiguration()
     
-    static internal var isDev: Bool {
-        return Bundle.main.bundleIdentifier == "com.appcoins.trivialdrivesample.test"
-    }
+    /// Apps allowed to force the dev environment from their Info.plist.
+    private static let devOverrideBundleIDs: Set<String> = ["com.aptoide.ios.store"]
+
+    /// Info.plist key that forces the dev environment when set to "dev".
+    private static let environmentInfoKey = "AppCoinsSDKEnvironment"
+
+    /// Resolved once per launch so the environment can't change mid-session.
+    static internal let isDev: Bool = {
+        let bundleID = Bundle.main.bundleIdentifier ?? ""
+        if bundleID == "com.appcoins.trivialdrivesample.test" { return true }
+
+        guard devOverrideBundleIDs.contains(bundleID),
+              let value = Bundle.main.object(forInfoDictionaryKey: environmentInfoKey) as? String
+        else { return false }
+        return value.trimmingCharacters(in: .whitespaces).lowercased() == "dev"
+    }()
     
     static internal var environment: SDKEnvironment {
         if BuildConfiguration.isDev { return .releaseSDKDev }
