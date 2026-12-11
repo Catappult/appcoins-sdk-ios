@@ -14,26 +14,34 @@ internal struct SDKViewController {
     internal static var shared: SDKViewController = SDKViewController()
     
     internal var background: UIView?
-    
+
+    /// The purchase sheet currently on screen, wherever it was presented from.
+    internal weak var purchaseViewController: PurchaseViewController?
+
     private init() {}
-    
+
     internal func presentPurchase() {
-        guard let rootViewController = UIApplication.shared.windows.first?.rootViewController else {
+        // Present on the screen the user is looking at. The root view controller fails when the
+        // app already shows something full screen over it (e.g. a game), and the sheet never appears.
+        guard let presenter = UIApplication.shared.topMostViewController()
+                ?? UIApplication.shared.windows.first?.rootViewController else {
             return
         }
-        
-        let opaqueView = UIView(frame: rootViewController.view.bounds)
-        
+
+        let opaqueView = UIView(frame: presenter.view.bounds)
+        opaqueView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+
         if #available(iOS 14.0, *) {
             opaqueView.backgroundColor = UIColor(ColorsUi.APC_Black.opacity(0.3))
         }
-        
-        rootViewController.view.addSubview(opaqueView)
+
+        presenter.view.addSubview(opaqueView)
         SDKViewController.shared.background = opaqueView
-        
+
         let purchaseViewController = PurchaseViewController()
         purchaseViewController.modalPresentationStyle = .overFullScreen
-        rootViewController.present(purchaseViewController, animated: true, completion: nil)
+        SDKViewController.shared.purchaseViewController = purchaseViewController
+        presenter.present(purchaseViewController, animated: true, completion: nil)
     }
     
     internal func presentSafariSheet(url: URL) {
