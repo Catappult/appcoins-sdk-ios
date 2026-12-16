@@ -19,12 +19,30 @@ internal class GetActiveWallet {
 
     internal static let shared = GetActiveWallet()
 
+    /// Hosts the checkout URL was redirected to when it loaded (wallet.dev.appcoins.io redirects
+    /// to wallet.dev.aptoide.com), so the page the checkout lands on also gets the wallet.
+    private var redirectedCheckoutHosts: Set<String> = []
+
     private init() {}
+
+    /// Called when the SDK starts loading the checkout, before any redirect.
+    internal func checkoutWillLoad() {
+        redirectedCheckoutHosts = []
+    }
+
+    /// Called when the server redirects the SDK's own checkout load, with the URL it was sent to.
+    internal func checkoutDidRedirect(to url: URL?) {
+        guard url?.scheme?.lowercased() == "https", let host = url?.host?.lowercased() else { return }
+        if redirectedCheckoutHosts.insert(host).inserted {
+            Utils.log("Checkout redirected to \(host) at GetActiveWallet.swift:checkoutDidRedirect")
+        }
+    }
 
     internal func handle(frame: WKFrameInfo, webView: WKWebView?) {
         // Only the checkout itself gets the wallet, never a payment page or an embedded frame.
         guard let webView = webView, frame.isMainFrame,
-              GetActiveWallet.isCheckoutOrigin(scheme: frame.securityOrigin.protocol, host: frame.securityOrigin.host) else {
+              GetActiveWallet.isCheckoutOrigin(scheme: frame.securityOrigin.protocol, host: frame.securityOrigin.host,
+                                                redirectedHosts: redirectedCheckoutHosts) else {
             Utils.log("Refused getActiveWallet from \(frame.securityOrigin.host)", level: .error)
             return
         }
@@ -38,10 +56,12 @@ internal class GetActiveWallet {
         }
     }
 
-    internal static func isCheckoutOrigin(scheme: String?, host: String?) -> Bool {
+    /// The checkout's own host, or a host its load was redirected to, over the checkout's scheme.
+    internal static func isCheckoutOrigin(scheme: String?, host: String?, redirectedHosts: Set<String> = []) -> Bool {
         guard let checkout = URL(string: BuildConfiguration.webCheckoutURL),
-              let checkoutHost = checkout.host, let host = host else { return false }
-        return scheme?.lowercased() == checkout.scheme?.lowercased() && host.lowercased() == checkoutHost.lowercased()
+              let checkoutHost = checkout.host?.lowercased(), let host = host?.lowercased(),
+              scheme?.lowercased() == checkout.scheme?.lowercased() else { return false }
+        return host == checkoutHost || redirectedHosts.contains(host)
     }
 
     internal static func javaScript(for body: ActiveWalletBody?) -> String? {
@@ -52,7 +72,8 @@ internal class GetActiveWallet {
 
     private func reply(_ body: ActiveWalletBody?, to webView: WKWebView) {
         // The page may have navigated away while the wallet was loading.
-        guard GetActiveWallet.isCheckoutOrigin(scheme: webView.url?.scheme, host: webView.url?.host),
+        guard GetActiveWallet.isCheckoutOrigin(scheme: webView.url?.scheme, host: webView.url?.host,
+                                               redirectedHosts: redirectedCheckoutHosts),
               let script = GetActiveWallet.javaScript(for: body) else { return }
 
         webView.evaluateJavaScript(script) { _, error in
