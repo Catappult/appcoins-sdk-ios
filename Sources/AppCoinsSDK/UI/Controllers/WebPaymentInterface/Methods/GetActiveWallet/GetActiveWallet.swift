@@ -76,7 +76,9 @@ internal class GetActiveWallet {
                                                redirectedHosts: redirectedCheckoutHosts),
               let script = GetActiveWallet.javaScript(for: body) else { return }
 
-        webView.evaluateJavaScript(script) { _, error in
+        // The checkout's callback is async and returns a Promise, which WebKit can't hand back, so
+        // the script ends with undefined to avoid a false "unsupported type" error.
+        webView.evaluateJavaScript("\(script); undefined") { _, error in
             if let error = error {
                 Utils.log("Error sending active wallet to WebView: \(error.localizedDescription)", level: .error)
             } else {
