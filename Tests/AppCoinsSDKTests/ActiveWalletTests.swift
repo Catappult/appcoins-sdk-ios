@@ -84,4 +84,15 @@ final class ActiveWalletTests: XCTestCase {
         XCTAssertFalse(GetActiveWallet.isCheckoutOrigin(scheme: checkout.scheme, host: nil))
         XCTAssertFalse(GetActiveWallet.isCheckoutOrigin(scheme: nil, host: checkout.host))
     }
+
+    func testTheHostTheCheckoutRedirectedToGetsTheWallet() throws {
+        let checkout = try XCTUnwrap(URL(string: BuildConfiguration.webCheckoutURL))
+        let redirected: Set<String> = ["wallet.dev.aptoide.com"]
+        XCTAssertTrue(GetActiveWallet.isCheckoutOrigin(scheme: checkout.scheme, host: "wallet.dev.aptoide.com", redirectedHosts: redirected))
+        XCTAssertTrue(GetActiveWallet.isCheckoutOrigin(scheme: checkout.scheme, host: "WALLET.DEV.APTOIDE.COM", redirectedHosts: redirected))
+        XCTAssertTrue(GetActiveWallet.isCheckoutOrigin(scheme: checkout.scheme, host: checkout.host, redirectedHosts: redirected))
+        XCTAssertFalse(GetActiveWallet.isCheckoutOrigin(scheme: "http", host: "wallet.dev.aptoide.com", redirectedHosts: redirected))
+        XCTAssertFalse(GetActiveWallet.isCheckoutOrigin(scheme: checkout.scheme, host: "wallet.dev.aptoide.com"))
+        XCTAssertFalse(GetActiveWallet.isCheckoutOrigin(scheme: checkout.scheme, host: "www.paypal.com", redirectedHosts: redirected))
+    }
 }

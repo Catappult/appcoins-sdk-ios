@@ -40,7 +40,10 @@ struct WebCheckoutView: UIViewRepresentable {
         webView.isOpaque = false
         if #available(iOS 16.4, *) { webView.isInspectable = true }
 
-        if let URL = viewModel.webCheckout?.URL { webView.load(URLRequest(url: URL)) }
+        if let URL = viewModel.webCheckout?.URL {
+            GetActiveWallet.shared.checkoutWillLoad()
+            context.coordinator.checkoutNavigation = webView.load(URLRequest(url: URL))
+        }
         
         PurchaseViewModel.shared.webView = webView
         return webView
@@ -52,10 +55,22 @@ struct WebCheckoutView: UIViewRepresentable {
     
     class Coordinator: NSObject, WKNavigationDelegate {
         var parent: WebCheckoutView
+        /// The SDK's own load of the checkout, the only navigation whose redirects are trusted.
+        var checkoutNavigation: WKNavigation?
         
         init(_ parent: WebCheckoutView) { self.parent = parent }
         
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { }
+        
+        func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
+            guard let navigation = navigation, navigation === checkoutNavigation else { return }
+            GetActiveWallet.shared.checkoutDidRedirect(to: webView.url)
+        }
+        
+        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+            // Redirects after the checkout page loaded (payment providers) are never trusted.
+            if let navigation = navigation, navigation === checkoutNavigation { checkoutNavigation = nil }
+        }
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { }
     }
 }
