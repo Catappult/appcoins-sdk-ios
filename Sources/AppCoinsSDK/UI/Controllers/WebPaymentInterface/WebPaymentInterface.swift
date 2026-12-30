@@ -28,6 +28,12 @@ internal class WebPaymentInterface: NSObject, WKScriptMessageHandler {
             return
         }
         
+        // Takes no params, and needs the frame that asked
+        if method == .getActiveWallet {
+            GetActiveWallet.shared.handle(frame: message.frameInfo, webView: message.webView)
+            return
+        }
+        
         // Parse Params
         guard let paramsDict = body["params"] as? [String: Any],
               let params = try? JSONSerialization.data(withJSONObject: paramsDict, options: []) else {
@@ -83,6 +89,8 @@ internal class WebPaymentInterface: NSObject, WKScriptMessageHandler {
             } catch {
                 Utils.log("Failed to parse handleApplicationRedirect body with error: \(error)")
             }
+        case .getActiveWallet:
+            return // Handled above
         case .handleInternalRedirect:
             do {
                 let handleInternalRedirectBody = try JSONDecoder().decode(HandleInternalRedirectBody.self, from: params)

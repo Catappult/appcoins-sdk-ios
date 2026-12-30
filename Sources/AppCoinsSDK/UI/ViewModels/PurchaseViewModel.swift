@@ -115,8 +115,8 @@ internal class PurchaseViewModel: ObservableObject {
         )
         
         DispatchQueue.main.async {
-            if let rootViewController = UIApplication.shared.windows.first?.rootViewController,
-               let presentedPurchaseVC = rootViewController.presentedViewController as? PurchaseViewController {
+            if let presentedPurchaseVC = SDKViewController.shared.purchaseViewController
+                ?? UIApplication.shared.windows.first?.rootViewController?.presentedViewController as? PurchaseViewController {
                 
                 var delay = 0.0
                 if KeyboardObserver.shared.isKeyboardVisible { delay = 0.15 }
